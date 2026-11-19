@@ -6,8 +6,12 @@ Two modes share one listing (the server's catalog):
   several as zip archives that are unpacked into the destination, keeping
   the archive's directory tree.
 - "direct": for hosts that mount the SWPy storage themselves. Nothing is
-  transferred; each listed logical path is resolved under the local
-  storage root (SWPY_STORAGE_ROOT) and checked to exist.
+  transferred; each listed logical path is resolved under the local root
+  of its storage and checked to exist. One root (SWPY_STORAGE_ROOT) serves a
+  single-storage server; when the server spreads data over several volumes,
+  map each storage_id the server reports to its local mount
+  (SWPY_STORAGE_ROOTS="id1=/mnt/a,id2=/mnt/b"; unmapped ids use the single
+  root).
 
 Table (measurement) datasets are exported as CSV in both modes.
 """
@@ -50,6 +54,8 @@ class Client:
         mode: "api" or "direct". Defaults to SWPY_MODE, else "api".
         storage_root: Local storage root for direct mode (the directory
             holding swds/). Defaults to SWPY_STORAGE_ROOT.
+        storage_roots: Local root per storage_id for a multi-volume server
+            (dict). Defaults to SWPY_STORAGE_ROOTS ("id=path,id=path").
         timeout: Seconds to wait for the server to respond.
 
     Raises:
@@ -57,7 +63,8 @@ class Client:
             direct mode has no storage root.
     """
 
-    def __init__(self, server=None, mode=None, storage_root=None, timeout=60):
+    def __init__(self, server=None, mode=None, storage_root=None, storage_roots=None,
+                 timeout=60):
         self.server = (server or os.environ.get("SWPY_SERVER") or "").rstrip("/")
         if not self.server:
             raise ValueError("no server: pass server= or set SWPY_SERVER")
@@ -66,8 +73,14 @@ class Client:
             raise ValueError(f"unknown mode: {self.mode} (api or direct)")
         root = storage_root or os.environ.get("SWPY_STORAGE_ROOT")
         self.storage_root = Path(root).expanduser() if root else None
-        if self.mode == "direct" and self.storage_root is None:
-            raise ValueError("direct mode needs storage_root= or SWPY_STORAGE_ROOT")
+        if storage_roots is None:
+            pairs = [p.split("=", 1) for p in
+                     os.environ.get("SWPY_STORAGE_ROOTS", "").split(",") if "=" in p]
+            storage_roots = {k.strip(): v.strip() for k, v in pairs}
+        self.storage_roots = {k: Path(v).expanduser() for k, v in storage_roots.items()}
+        if self.mode == "direct" and self.storage_root is None and not self.storage_roots:
+            raise ValueError("direct mode needs storage_root= / SWPY_STORAGE_ROOT "
+                             "or storage_roots= / SWPY_STORAGE_ROOTS")
         self.timeout = timeout
         self.session = requests.Session()
 
@@ -101,7 +114,7 @@ class Client:
         Returns:
             List of {"path", "storage_id", "name", "time", "size"} dicts;
             path is the logical archive path. In direct mode each entry
-            also carries "local", its path under the storage root.
+            also carries "local", its path under its storage's local root.
         """
         entries, offset = [], 0
         while True:
@@ -113,7 +126,8 @@ class Client:
                 break
         if self.mode == "direct":
             for entry in entries:
-                entry["local"] = str(self.storage_root / entry["path"])
+                root = self.storage_roots.get(entry.get("storage_id"), self.storage_root)
+                entry["local"] = str(root / entry["path"]) if root else None
         return entries
 
     # ---- files -----------------------------------------------------------------
@@ -130,15 +144,20 @@ class Client:
 
         Raises:
             FileNotFoundError: In direct mode, when listed files are missing
-                under the storage root (wrong root, or storage not mounted).
+                locally (wrong root, storage not mounted, or a storage_id
+                with no local root).
         """
         entries = self.files(data_id, start, end)
         if self.mode == "direct":
+            unmapped = sorted({e.get("storage_id") for e in entries if e["local"] is None})
+            if unmapped:
+                raise FileNotFoundError(f"no local root for storage(s) {unmapped} "
+                                        "(set SWPY_STORAGE_ROOTS)")
             paths = [Path(e["local"]) for e in entries]
             missing = [p for p in paths if not p.is_file()]
             if missing:
                 raise FileNotFoundError(
-                    f"{len(missing)} of {len(paths)} files not under {self.storage_root} "
+                    f"{len(missing)} of {len(paths)} files not found locally "
                     f"(first: {missing[0]})")
             return paths
         return self.download([e["path"] for e in entries], dest,

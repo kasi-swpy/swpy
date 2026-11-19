@@ -26,6 +26,7 @@ Python 3.10 or later; the only dependency is `requests`.
 | `SWPY_SERVER` | Distribution server URL (e.g. `http://<server>:8032`) — required |
 | `SWPY_MODE` | `api` (default) or `direct` |
 | `SWPY_STORAGE_ROOT` | In `direct` mode, where the SWPy storage is mounted (the directory holding `swds/`) |
+| `SWPY_STORAGE_ROOTS` | In `direct` mode on a server that spreads data over several volumes: `storage_id=path` pairs, comma-separated (the file listing reports each file's `storage_id`; unmapped ids fall back to `SWPY_STORAGE_ROOT`) |
 
 On the command line use `--server`, `--mode`, `--storage-root` instead; in Python, pass them as
 `Client(...)` arguments.
