@@ -150,8 +150,9 @@ def find_observations(series: str = "aia.lev1_euv_12s", start: str | None = None
     LASCO coronagraph level 0.5, 1995-; detector C2 or C3 — use it for CMEs);
     secchi.lev05 (STEREO SECCHI level 0.5, 2006-; observatory STEREO_A or
     STEREO_B (B ends 2014), detector COR1, COR2, HI1 or HI2 — CMEs seen from
-    off the Sun-Earth line, see hgln_obs; downlink SW is the low-resolution
-    space-weather beacon); phi.l2 (Solar Orbiter PHI magnetograms; the
+    off the Sun-Earth line, see hgln_obs — or EUVI, the EUV imager (wavelength
+    171, 195, 284, 304); downlink SW is the low-resolution space-weather
+    beacon); phi.l2 (Solar Orbiter PHI magnetograms; the
     spacecraft is not on the Sun-Earth line: see dsun_au, hgln_obs). Each row
     has observation times, quality (good_only keeps good frames: SDO QUALITY
     = 0, LASCO/SECCHI no missing blocks; MDI and PHI have no condition),

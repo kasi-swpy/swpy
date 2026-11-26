@@ -275,7 +275,7 @@ class Client:
 
         Args:
             wavelength: AIA channel (e.g. 193); camera: HMI camera;
-                detector: LASCO C2/C3, SECCHI COR1/COR2/HI1/HI2, PHI HRT/FDT;
+                detector: LASCO C2/C3, SECCHI COR1/COR2/HI1/HI2/EUVI, PHI HRT/FDT;
                 observatory: SECCHI STEREO_A or STEREO_B.
             good_only: Keep only good frames (SDO QUALITY = 0; LASCO/SECCHI:
                 no missing blocks; not applicable to MDI and PHI).
