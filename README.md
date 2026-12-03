@@ -23,7 +23,7 @@ Python 3.10 or later; the only dependency is `requests`.
 
 | Variable | Meaning |
 |---|---|
-| `SWPY_SERVER` | Distribution server URL (e.g. `http://<server>:8032`) — required |
+| `SWPY_SERVER` | Distribution server URL (e.g. `http://<server>:<port>`) — required |
 | `SWPY_MODE` | `api` (default) or `direct` |
 | `SWPY_STORAGE_ROOT` | In `direct` mode, where the SWPy storage is mounted (the directory holding `swds/`) |
 | `SWPY_STORAGE_ROOTS` | In `direct` mode on a server that spreads data over several volumes: `storage_id=path` pairs, comma-separated (the file listing reports each file's `storage_id`; unmapped ids fall back to `SWPY_STORAGE_ROOT`) |
@@ -59,7 +59,7 @@ Times are ISO-8601, UTC. `--start` is inclusive, `--end` exclusive.
 ```python
 from swpy import Client
 
-c = Client(server="http://<server>:8032")           # mode="direct", storage_root=... also possible
+c = Client(server="http://<server>:<port>")           # mode="direct", storage_root=... also possible
 c.datasets()                                          # {"files": [...], "tables": [...]}
 files = c.files("nasa_soho_c2", "2026-10-17", "2026-10-18")
 paths = c.get("nasa_soho_c2", "2026-10-17", "2026-10-18", dest="data")
@@ -97,7 +97,7 @@ pip install "swpy[mcp] @ git+https://github.com/kasi-swpy/swpy"
 Claude Code:
 
 ```bash
-claude mcp add swpy --env SWPY_SERVER=http://<server>:8032 -- swpy-mcp
+claude mcp add swpy --env SWPY_SERVER=http://<server>:<port> -- swpy-mcp
 ```
 
 Claude Desktop (`claude_desktop_config.json`):
@@ -107,7 +107,7 @@ Claude Desktop (`claude_desktop_config.json`):
   "mcpServers": {
     "swpy": {
       "command": "swpy-mcp",
-      "env": {"SWPY_SERVER": "http://<server>:8032"}
+      "env": {"SWPY_SERVER": "http://<server>:<port>"}
     }
   }
 }

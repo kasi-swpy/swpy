@@ -50,7 +50,7 @@ class Client:
 
     Args:
         server: Base URL of the distribution server, e.g.
-            "http://host:8032". Defaults to the SWPY_SERVER variable.
+            "http://<server>:<port>". Defaults to the SWPY_SERVER variable.
         mode: "api" or "direct". Defaults to SWPY_MODE, else "api".
         storage_root: Local storage root for direct mode (the directory
             holding swds/). Defaults to SWPY_STORAGE_ROOT.
