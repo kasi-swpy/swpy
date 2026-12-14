@@ -38,7 +38,8 @@ On the command line use `--server`, `--mode`, `--storage-root` instead; in Pytho
   into the same directory tree as the storage (below `swds/data/`).
 - **`direct`**: for internal servers that mount the storage (NAS) the same way. Nothing is
   transferred; the paths from the server's listing are mapped onto the local storage root and
-  returned (each file is checked to exist).
+  returned (each file is checked to exist). SDO images (`nasa_sdo_*`, `kasi_sdo_*`) are stored
+  under another directory, so get them with `api`.
 
 Table datasets (CSV) work the same way in both modes.
 
