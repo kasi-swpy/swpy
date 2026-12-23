@@ -73,7 +73,7 @@ c.table_info("rt_goes_xray")
 
 # 2. Load a window into memory: a pandas DataFrame indexed by UTC time.
 xray = c.table("rt_goes_xray", "2026-12-20", "2026-12-21",
-               columns=["datetime", "flux_long", "flux_short"])
+               columns=["satellite", "flux_long", "flux_short"])   # time column comes along
 xray.describe()
 dst_min = c.table("df_omni_hourly", "2025-01-01", "2026-01-01",
                   columns=["datetime", "dst"], resample="day", agg="min")    # daily minimum, on the server
@@ -85,6 +85,12 @@ xray = read_csv(path, time_column="datetime")   # time column: c.table_info(...)
 # 4. Check it with a plot (returns a matplotlib Axes).
 ax = plot.timeseries(xray, ["flux_long", "flux_short"], logy=True)
 ax.figure.savefig("xray.png")
+
+# Some tables hold several rows per time, one per satellite or energy ("long" tables,
+# see the primary_key in table_info). Pick one satellite and turn energies into columns first.
+proton = c.table("rt_goes_proton", "2026-12-20", "2026-12-21")
+wide = proton[proton.satellite == 18].pivot(columns="energy", values="flux")
+plot.timeseries(wide, logy=True)
 
 # 5. Files: download, read one, look at it.
 paths = c.get("nasa_soho_c2", "2026-12-20T00:00", "2026-12-20T01:00", dest="data")

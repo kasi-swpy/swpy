@@ -59,6 +59,12 @@ def test_table_matches_saved_csv(tmp_path):
     pd.testing.assert_frame_equal(frame, read_csv(path, "datetime"))
 
 
+def test_table_adds_missing_time_column():
+    client = _client()
+    client.table("rt_goes_xray", columns=["flux_long"])
+    assert client.session.get.call_args.kwargs["params"]["columns"] == "datetime,flux_long"
+
+
 def test_table_resample_sends_agg():
     client = _client()
     client.table("rt_goes_xray", resample="hour", agg="max")

@@ -281,7 +281,8 @@ class Client:
             table: Table name (see datasets()).
             start: Inclusive start on the table's time column.
             end: Exclusive end.
-            columns: Optional list of column names (default: all).
+            columns: Optional list of column names (default: all); the
+                time column is added when missing, as it becomes the index.
             resample: None, "hour" or "day": the server averages (agg) each
                 hour or day and adds a sample count column n.
             agg: "mean", "min" or "max" when resampling.
@@ -289,11 +290,14 @@ class Client:
         Returns:
             DataFrame indexed by the table's time column (UTC datetimes).
         """
-        time_columns = {t["table"]: t["time_column"] for t in self.datasets()["tables"]}
+        time_column = {t["table"]: t["time_column"]
+                       for t in self.datasets()["tables"]}.get(table)
+        if columns and time_column and time_column not in columns:
+            columns = [time_column, *columns]
         params = {"start": _iso(start), "end": _iso(end),
                   "columns": ",".join(columns) if columns else None,
                   "resample": resample, "agg": agg if resample else None}
         response = self.session.get(self._url(f"tables/{table}/csv"), params=params,
                                     timeout=self.timeout)
         _check(response)
-        return read_csv(io.StringIO(response.text), time_columns.get(table))
+        return read_csv(io.StringIO(response.text), time_column)
