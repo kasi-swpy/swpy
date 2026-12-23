@@ -17,7 +17,8 @@ up immediately, with no change to this package.
 pip install git+https://github.com/kasi-swpy/swpy
 ```
 
-Python 3.10 or later; the only dependency is `requests`.
+Python 3.10 or later; the only dependency is `requests` (loading into memory and
+plotting need the `data` extra, below).
 
 ## Configuration
 
@@ -50,6 +51,53 @@ files = c.files("nasa_soho_c2", "2026-10-17", "2026-10-18")
 paths = c.get("nasa_soho_c2", "2026-10-17", "2026-10-18", dest="data")
 csv_path = c.csv("rt_goes_xray", "2026-10-17", "2026-10-18", columns=["datetime", "flux_long"])
 ```
+
+## Load, read and plot
+
+With the optional dependencies (pandas, astropy, matplotlib):
+
+```bash
+pip install "swpy[data] @ git+https://github.com/kasi-swpy/swpy"
+```
+
+The steps below go from "what is there" to a checked plot. Each step is one call, so you can
+stop at any point and look at what came back.
+
+```python
+from swpy import Client, read_csv, read_fits, read_image, plot
+
+c = Client()                                    # server from SWPY_SERVER
+
+# 1. What does a table hold? Columns, time column, time range, row count.
+c.table_info("rt_goes_xray")
+
+# 2. Load a window into memory: a pandas DataFrame indexed by UTC time.
+xray = c.table("rt_goes_xray", "2026-12-20", "2026-12-21",
+               columns=["datetime", "flux_long", "flux_short"])
+xray.describe()
+dst_min = c.table("df_omni_hourly", "2025-01-01", "2026-01-01",
+                  columns=["datetime", "dst"], resample="day", agg="min")    # daily minimum, on the server
+
+# 3. Or save it first, and read the file back later: the same DataFrame.
+path = c.csv("rt_goes_xray", "2026-12-20", "2026-12-21")
+xray = read_csv(path, time_column="datetime")   # time column: c.table_info(...)["time_column"]
+
+# 4. Check it with a plot (returns a matplotlib Axes).
+ax = plot.timeseries(xray, ["flux_long", "flux_short"], logy=True)
+ax.figure.savefig("xray.png")
+
+# 5. Files: download, read one, look at it.
+paths = c.get("nasa_soho_c2", "2026-12-20T00:00", "2026-12-20T01:00", dest="data")
+frame = read_image(paths[0])                    # jpg / png / jp2 -> numpy array
+plot.image(frame)
+data, header = read_fits("some_file.fts")       # FITS (.fits/.fts, also .gz) -> array, header
+plot.image(data, origin="lower")                # FITS pixel [0, 0] is bottom left
+```
+
+`plot.image` maps the 1st–99.5th percentile of a 2-D image onto the colour scale, so a few
+very bright or dark pixels do not wash out the picture (`percentiles=` to change it).
+The plots are quick looks to check data, not finished figures: adjust them with the usual
+matplotlib calls on the returned Axes.
 
 ## Facts for summaries
 
