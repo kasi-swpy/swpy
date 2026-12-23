@@ -1,19 +1,8 @@
 """Client for the SWPy data distribution API.
 
-Two modes share one listing (the server's catalog):
-
-- "api" (default): files are downloaded from the server — one file as is,
-  several as zip archives that are unpacked into the destination, keeping
-  the archive's directory tree.
-- "direct": for hosts that mount the SWPy storage themselves. Nothing is
-  transferred; each listed logical path is resolved under the local root
-  of its storage and checked to exist. One root (SWPY_STORAGE_ROOT) serves a
-  single-storage server; when the server spreads data over several volumes,
-  map each storage_id the server reports to its local mount
-  (SWPY_STORAGE_ROOTS="id1=/mnt/a,id2=/mnt/b"; unmapped ids use the single
-  root).
-
-Table (measurement) datasets are exported as CSV in both modes.
+Files are downloaded from the server — one file as is, several as zip
+archives that are unpacked into the destination, keeping the archive's
+directory tree. Table (measurement) datasets are exported as CSV.
 """
 
 import os
@@ -51,36 +40,16 @@ class Client:
     Args:
         server: Base URL of the distribution server, e.g.
             "http://<server>:<port>". Defaults to the SWPY_SERVER variable.
-        mode: "api" or "direct". Defaults to SWPY_MODE, else "api".
-        storage_root: Local storage root for direct mode (the directory
-            holding swds/). Defaults to SWPY_STORAGE_ROOT.
-        storage_roots: Local root per storage_id for a multi-volume server
-            (dict). Defaults to SWPY_STORAGE_ROOTS ("id=path,id=path").
         timeout: Seconds to wait for the server to respond.
 
     Raises:
-        ValueError: If the server URL is missing, the mode is unknown, or
-            direct mode has no storage root.
+        ValueError: If the server URL is missing.
     """
 
-    def __init__(self, server=None, mode=None, storage_root=None, storage_roots=None,
-                 timeout=60):
+    def __init__(self, server=None, timeout=60):
         self.server = (server or os.environ.get("SWPY_SERVER") or "").rstrip("/")
         if not self.server:
             raise ValueError("no server: pass server= or set SWPY_SERVER")
-        self.mode = mode or os.environ.get("SWPY_MODE") or "api"
-        if self.mode not in ("api", "direct"):
-            raise ValueError(f"unknown mode: {self.mode} (api or direct)")
-        root = storage_root or os.environ.get("SWPY_STORAGE_ROOT")
-        self.storage_root = Path(root).expanduser() if root else None
-        if storage_roots is None:
-            pairs = [p.split("=", 1) for p in
-                     os.environ.get("SWPY_STORAGE_ROOTS", "").split(",") if "=" in p]
-            storage_roots = {k.strip(): v.strip() for k, v in pairs}
-        self.storage_roots = {k: Path(v).expanduser() for k, v in storage_roots.items()}
-        if self.mode == "direct" and self.storage_root is None and not self.storage_roots:
-            raise ValueError("direct mode needs storage_root= / SWPY_STORAGE_ROOT "
-                             "or storage_roots= / SWPY_STORAGE_ROOTS")
         self.timeout = timeout
         self.session = requests.Session()
 
@@ -112,9 +81,8 @@ class Client:
             end: Exclusive end.
 
         Returns:
-            List of {"path", "storage_id", "name", "time", "size"} dicts;
-            path is the logical archive path. In direct mode each entry
-            also carries "local", its path under its storage's local root.
+            List of {"path", "name", "time", "size"} dicts; path is the
+            logical archive path.
         """
         entries, offset = [], 0
         while True:
@@ -124,47 +92,25 @@ class Client:
             offset += len(page["files"])
             if not page["files"] or offset >= page["total"]:
                 break
-        if self.mode == "direct":
-            for entry in entries:
-                root = self.storage_roots.get(entry.get("storage_id"), self.storage_root)
-                entry["local"] = str(root / entry["path"]) if root else None
         return entries
 
     # ---- files -----------------------------------------------------------------
 
     def get(self, data_id, start=None, end=None, dest="."):
-        """Fetch a file dataset's files in [start, end).
+        """Download a file dataset's files in [start, end) into dest.
 
-        api mode downloads into dest, keeping the archive tree below
-        swds/data/ (e.g. dest/nasa/soho/c2/2026/20261017/...). direct mode
-        transfers nothing and returns the files' local paths.
+        Files keep the archive tree below swds/data/
+        (e.g. dest/nasa/soho/c2/2026/20261017/...).
 
         Returns:
-            List of Paths of the fetched (or, in direct mode, located) files.
-
-        Raises:
-            FileNotFoundError: In direct mode, when listed files are missing
-                locally (wrong root, storage not mounted, or a storage_id
-                with no local root).
+            List of Paths of the downloaded files.
         """
         entries = self.files(data_id, start, end)
-        if self.mode == "direct":
-            unmapped = sorted({e.get("storage_id") for e in entries if e["local"] is None})
-            if unmapped:
-                raise FileNotFoundError(f"no local root for storage(s) {unmapped} "
-                                        "(set SWPY_STORAGE_ROOTS)")
-            paths = [Path(e["local"]) for e in entries]
-            missing = [p for p in paths if not p.is_file()]
-            if missing:
-                raise FileNotFoundError(
-                    f"{len(missing)} of {len(paths)} files not found locally "
-                    f"(first: {missing[0]})")
-            return paths
         return self.download([e["path"] for e in entries], dest,
                              sizes=[e["size"] or 0 for e in entries])
 
     def download(self, paths, dest=".", sizes=None):
-        """Download logical paths into dest (api mode transfer).
+        """Download logical paths into dest.
 
         One file is fetched as is; several go through zip archives of at
         most BATCH_FILES files / BATCH_BYTES bytes each, unpacked on arrival.

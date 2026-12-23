@@ -7,8 +7,7 @@ Usage:
   swpy table TABLE
   swpy csv TABLE [--start T] [--end T] [--columns a,b] [-o FILE]
 
-Server, mode and storage root come from --server/--mode/--storage-root or
-SWPY_SERVER / SWPY_MODE / SWPY_STORAGE_ROOT. Times are ISO-8601, UTC.
+The server comes from --server or SWPY_SERVER. Times are ISO-8601, UTC.
 """
 
 import argparse
@@ -23,8 +22,6 @@ from swpy.client import Client
 def _parser():
     parser = argparse.ArgumentParser(prog="swpy", description="SWPy data access")
     parser.add_argument("--server", help="distribution server URL (SWPY_SERVER)")
-    parser.add_argument("--mode", choices=["api", "direct"], help="transfer mode (SWPY_MODE)")
-    parser.add_argument("--storage-root", help="local storage root for direct mode")
     sub = parser.add_subparsers(dest="command", required=True)
 
     p = sub.add_parser("datasets", help="list datasets")
@@ -39,7 +36,7 @@ def _parser():
         p.add_argument("--start")
         p.add_argument("--end")
         if name == "get":
-            p.add_argument("-o", "--output", default=".", help="destination directory (api mode)")
+            p.add_argument("-o", "--output", default=".", help="destination directory")
 
     p = sub.add_parser("table", help="show a table's columns and time range")
     p.add_argument("table")
@@ -54,7 +51,7 @@ def _parser():
 
 
 def _run(args):
-    client = Client(server=args.server, mode=args.mode, storage_root=args.storage_root)
+    client = Client(server=args.server)
     if args.command == "datasets":
         found = client.datasets()
         if not args.tables:
@@ -68,14 +65,13 @@ def _run(args):
     elif args.command == "list":
         entries = client.files(args.data_id, args.start, args.end)
         for e in entries:
-            print(f"{e['time']}  {e['size'] or '':>12}  {e.get('local', e['path'])}")
+            print(f"{e['time']}  {e['size'] or '':>12}  {e['path']}")
         print(f"{len(entries)} files", file=sys.stderr)
     elif args.command == "get":
         paths = client.get(args.data_id, args.start, args.end, dest=args.output)
         for path in paths:
             print(path)
-        verb = "located" if client.mode == "direct" else "downloaded"
-        print(f"{len(paths)} files {verb}", file=sys.stderr)
+        print(f"{len(paths)} files downloaded", file=sys.stderr)
     elif args.command == "table":
         print(json.dumps(client.table_info(args.table), indent=2))
     elif args.command == "csv":
@@ -94,7 +90,7 @@ def main():
         except ValueError:
             detail = exc.response.text
         sys.exit(f"swpy: server error {exc.response.status_code}: {detail}")
-    except (requests.ConnectionError, ValueError, FileNotFoundError) as exc:
+    except (requests.ConnectionError, ValueError) as exc:
         sys.exit(f"swpy: {exc}")
 
 

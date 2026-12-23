@@ -21,27 +21,11 @@ Python 3.10 or later; the only dependency is `requests`.
 
 ## Configuration
 
-| Variable | Meaning |
-|---|---|
-| `SWPY_SERVER` | Distribution server URL (e.g. `http://<server>:<port>`) — required |
-| `SWPY_MODE` | `api` (default) or `direct` |
-| `SWPY_STORAGE_ROOT` | In `direct` mode, where the SWPy storage is mounted (the directory holding `swds/`) |
-| `SWPY_STORAGE_ROOTS` | In `direct` mode on a server that spreads data over several volumes: `storage_id=path` pairs, comma-separated (the file listing reports each file's `storage_id`; unmapped ids fall back to `SWPY_STORAGE_ROOT`) |
+Set `SWPY_SERVER` to the distribution server URL (e.g. `http://<server>:<port>`); on the
+command line `--server`, in Python `Client(server=...)`, do the same.
 
-On the command line use `--server`, `--mode`, `--storage-root` instead; in Python, pass them as
-`Client(...)` arguments.
-
-### The two modes
-
-- **`api`**: for hosts that cannot see the storage (e.g. external servers). Files are downloaded
-  from the server — a single file as is, several as zip archives that are unpacked automatically
-  into the same directory tree as the storage (below `swds/data/`).
-- **`direct`**: for internal servers that mount the storage (NAS) the same way. Nothing is
-  transferred; the paths from the server's listing are mapped onto the local storage root and
-  returned (each file is checked to exist). SDO images (`nasa_sdo_*`, `kasi_sdo_*`) are stored
-  under another directory, so get them with `api`.
-
-Table datasets (CSV) work the same way in both modes.
+Files are downloaded from the server: a single file as is, several as zip archives that are
+unpacked automatically into the same directory tree as the storage (below `swds/data/`).
 
 ## Command line
 
@@ -60,7 +44,7 @@ Times are ISO-8601, UTC. `--start` is inclusive, `--end` exclusive.
 ```python
 from swpy import Client
 
-c = Client(server="http://<server>:<port>")           # mode="direct", storage_root=... also possible
+c = Client(server="http://<server>:<port>")
 c.datasets()                                          # {"files": [...], "tables": [...]}
 files = c.files("nasa_soho_c2", "2026-10-17", "2026-10-18")
 paths = c.get("nasa_soho_c2", "2026-10-17", "2026-10-18", dest="data")
