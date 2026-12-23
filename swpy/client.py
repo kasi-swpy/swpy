@@ -5,12 +5,15 @@ archives that are unpacked into the destination, keeping the archive's
 directory tree. Table (measurement) datasets are exported as CSV.
 """
 
+import io
 import os
 import tempfile
 import zipfile
 from pathlib import Path
 
 import requests
+
+from swpy.read import read_csv
 
 PAGE = 10000                     # files per listing request (server maximum)
 BATCH_FILES = 1000               # files per zip request
@@ -266,3 +269,31 @@ class Client:
             _check(response)
             self._save(response, dest)
         return dest
+
+    def table(self, table, start=None, end=None, columns=None, resample=None, agg="mean"):
+        """Load a table's rows in [start, end) into a pandas DataFrame.
+
+        The same CSV that csv() saves is read straight into memory, so
+        read_csv(path, time_column) on a saved file gives the same frame.
+        Requires the optional dependencies: pip install "swpy[data]".
+
+        Args:
+            table: Table name (see datasets()).
+            start: Inclusive start on the table's time column.
+            end: Exclusive end.
+            columns: Optional list of column names (default: all).
+            resample: None, "hour" or "day": the server averages (agg) each
+                hour or day and adds a sample count column n.
+            agg: "mean", "min" or "max" when resampling.
+
+        Returns:
+            DataFrame indexed by the table's time column (UTC datetimes).
+        """
+        time_columns = {t["table"]: t["time_column"] for t in self.datasets()["tables"]}
+        params = {"start": _iso(start), "end": _iso(end),
+                  "columns": ",".join(columns) if columns else None,
+                  "resample": resample, "agg": agg if resample else None}
+        response = self.session.get(self._url(f"tables/{table}/csv"), params=params,
+                                    timeout=self.timeout)
+        _check(response)
+        return read_csv(io.StringIO(response.text), time_columns.get(table))
