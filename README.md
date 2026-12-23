@@ -105,6 +105,32 @@ very bright or dark pixels do not wash out the picture (`percentiles=` to change
 The plots are quick looks to check data, not finished figures: adjust them with the usual
 matplotlib calls on the returned Axes.
 
+### Example notebooks
+
+`notebooks/` walks through the data by topic, one notebook each, from looking a dataset up to
+a checked plot. They are stored without outputs: run them against your server.
+
+| Notebook | Data |
+|---|---|
+| `01_goes_xray` | GOES X-ray flux, realtime and definitive; saving and re-reading CSV; server-side resampling |
+| `02_goes_particles` | GOES protons and electrons; long tables (one row per energy) to wide |
+| `03_solar_wind` | L1 solar wind and IMF from several spacecraft; OMNI hourly and 1-minute |
+| `04_geomagnetic_indices` | Kp, Hp30, Dst; daily ap, sunspot number, F10.7; realtime against definitive |
+| `05_events` | Flare lists, DONKI and CACTus CMEs, the CME Scoreboard |
+| `06_swpc_forecasts` | SWPC 3-day forecast, predicted against observed Kp, flare probabilities, 27-day outlook, alerts |
+| `07_soho_lasco` | LASCO coronagraph images: list, download, read, running difference |
+| `08_sdo_images` | SDO AIA and HMI browse images and full-resolution JPEG 2000 |
+| `09_ghn_halpha` | GHN H-alpha full-disk images; reading FITS data and headers |
+| `10_fits_headers` | The FITS header catalogue: choosing frames by quality without opening files |
+
+```bash
+pip install "swpy[data] @ git+https://github.com/kasi-swpy/swpy" jupyterlab
+export SWPY_SERVER=http://<server>:<port>
+jupyter lab notebooks/
+```
+
+Downloads go to `notebooks/data/` (ignored by git).
+
 ## Facts for summaries
 
 ```python
