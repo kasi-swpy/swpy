@@ -43,13 +43,14 @@ class Client:
     Args:
         server: Base URL of the distribution server, e.g.
             "http://<server>:<port>". Defaults to the SWPY_SERVER variable.
-        timeout: Seconds to wait for the server to respond.
+        timeout: Seconds to wait for the server to respond; longer than the
+            server's own query limit (120 s), so its explanation arrives.
 
     Raises:
         ValueError: If the server URL is missing.
     """
 
-    def __init__(self, server=None, timeout=60):
+    def __init__(self, server=None, timeout=180):
         self.server = (server or os.environ.get("SWPY_SERVER") or "").rstrip("/")
         if not self.server:
             raise ValueError("no server: pass server= or set SWPY_SERVER")
@@ -125,7 +126,10 @@ class Client:
         if not paths:
             return []
         if len(paths) == 1:
-            target = dest / paths[0].removeprefix(DATA_PREFIX)
+            relative = Path(paths[0].removeprefix(DATA_PREFIX))
+            if relative.is_absolute() or ".." in relative.parts:
+                raise ValueError(f"unsafe path: {paths[0]}")
+            target = dest / relative
             target.parent.mkdir(parents=True, exist_ok=True)
             with self.session.get(self._url("download"), params={"path": paths[0]},
                                   stream=True, timeout=self.timeout) as response:
@@ -146,9 +150,13 @@ class Client:
     def _save(self, response, target):
         """Stream a response body into target via a temporary file."""
         part = target.with_name(target.name + ".part")
-        with open(part, "wb") as fh:
-            for block in response.iter_content(CHUNK):
-                fh.write(block)
+        try:
+            with open(part, "wb") as fh:
+                for block in response.iter_content(CHUNK):
+                    fh.write(block)
+        except BaseException:
+            part.unlink(missing_ok=True)   # a cut-off transfer leaves nothing behind
+            raise
         part.replace(target)
 
     def _fetch_zip(self, paths, dest):
@@ -218,7 +226,7 @@ class Client:
 
     def headers(self, series, start=None, end=None, wavelength=None, camera=None,
                 good_only=False, columns="core", keys=None, limit=1000, detector=None,
-                observatory=None):
+                observatory=None, offset=0):
         """Header rows of one series (e.g. "aia.lev1_euv_12s", "lasco.lev05")
         by its time column (see header_series()).
 
@@ -230,6 +238,8 @@ class Client:
                 no missing blocks; not applicable to MDI and PHI).
             columns: "core" or "all" typed columns.
             keys: Extra header keywords (list of JSOC-spelled names).
+            limit, offset: Page size and start row; when "truncated" is
+                true, ask again with offset += limit.
 
         Returns:
             Dict with "rows" (file_path relative to the archive root holding
@@ -239,7 +249,8 @@ class Client:
                          wavelength=wavelength, camera=camera, detector=detector,
                          observatory=observatory,
                          good_only=str(good_only).lower(), columns=columns,
-                         keys=",".join(keys) if keys else None, limit=limit)
+                         keys=",".join(keys) if keys else None, limit=limit,
+                         offset=offset)
 
     # ---- tables ----------------------------------------------------------------
 

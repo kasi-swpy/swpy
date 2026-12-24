@@ -90,7 +90,7 @@ def main():
         except ValueError:
             detail = exc.response.text
         sys.exit(f"swpy: server error {exc.response.status_code}: {detail}")
-    except (requests.ConnectionError, ValueError) as exc:
+    except (requests.RequestException, ValueError) as exc:  # unreachable, timeout, cut off
         sys.exit(f"swpy: {exc}")
 
 

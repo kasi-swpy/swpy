@@ -71,6 +71,8 @@ def _call(fn, *args, **kwargs):
         raise ToolError(f"server error {exc.response.status_code}: {detail}") from None
     except requests.ConnectionError as exc:
         raise ToolError(f"cannot reach the SWPy server: {exc}") from None
+    except requests.RequestException as exc:  # timed out, transfer cut off
+        raise ToolError(f"request to the SWPy server failed: {exc}") from None
 
 
 @server.tool()
